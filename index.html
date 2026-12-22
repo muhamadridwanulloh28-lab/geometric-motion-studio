@@ -1,332 +1,161 @@
+
 <!DOCTYPE html>
 <html lang="id">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Futuristic Motion Studio</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blue Neon Tunnel Studio</title>
+
 <style>
 *{box-sizing:border-box}
-body{
- margin:0;
- padding:20px;
- background:#050914;
- color:white;
- font-family:Arial,sans-serif;
- text-align:center
+html,body{
+ margin:0;width:100%;height:100%;
+ overflow:hidden;background:#000713;
 }
-.container{max-width:900px;margin:auto}
-h1{color:#00dfff;font-size:25px}
-p{color:#9bbbd5}
-canvas{
- width:100%;
- height:auto;
- border:1px solid #00dfff;
- border-radius:12px;
- background:#020817
-}
+canvas{width:100%;height:100%;display:block}
 .controls{
- display:grid;
- grid-template-columns:1fr 1fr;
- gap:10px;
- margin-top:15px
+ position:fixed;bottom:20px;left:50%;
+ transform:translateX(-50%);
+ display:flex;gap:10px;width:90%;
 }
 button{
- padding:15px 8px;
- border:0;
- border-radius:9px;
- background:#087cff;
- color:white;
+ flex:1;padding:16px 8px;
+ background:#07518a;color:white;
+ border:1px solid #36baff;
+ border-radius:12px;font-weight:bold;
  font-size:15px;
- font-weight:bold
-}
-button:disabled{opacity:.5}
-#export{grid-column:1/-1;background:#00a9cf}
-#status{
- margin-top:18px;
- padding:12px;
- background:#101c31;
- border-radius:8px;
- font-size:14px
 }
 </style>
 </head>
+
 <body>
-<div class="container">
-<h1>FUTURISTIC MOTION STUDIO</h1>
-<p>Professional Animated Background</p>
-<canvas id="screen" width="1920" height="1080"></canvas>
+<canvas id="screen"></canvas>
+
 <div class="controls">
-<button onclick="play()">▶ PREVIEW</button>
-<button onclick="pause()">■ STOP</button>
-<button id="export" onclick="exportVideo()">
-⬇ EXPORT VIDEO MP4
-</button>
+<button onclick="toggle()">Ⅱ PAUSE / PLAY</button>
+<button onclick="restart()">↻ RESTART</button>
 </div>
-<div id="status">Ready | Full HD | 15 Seconds</div>
-</div>
+
 <script>
 const canvas=document.getElementById("screen");
 const ctx=canvas.getContext("2d");
-const statusBox=document.getElementById("status");
-const exportBtn=document.getElementById("export");
-const W=1920,H=1080;
-const DURATION=15;
-const FPS=30;
-let playing=false;
-let recording=false;
-let animationId;
-let recorder;
-let chunks=[];
-let startTime=0;
-let lastFrame=0;
-const particles=Array.from({length:160},()=>({
- x:Math.random()*W,
- y:Math.random()*H,
- r:Math.random()*3+1,
- speed:Math.random()*1.8+0.5
-}));
-function render(t){
- const time=t/1000;
- ctx.fillStyle="#020817";
- ctx.fillRect(0,0,W,H);
- // Background gradient
- let bg=ctx.createLinearGradient(0,0,W,H);
- bg.addColorStop(0,"#020817");
- bg.addColorStop(.5,"#092b55");
- bg.addColorStop(1,"#020817");
+
+let W,H,t=0,playing=true,last=0;
+
+function resize(){
+ W=canvas.width=innerWidth;
+ H=canvas.height=innerHeight;
+}
+window.addEventListener("resize",resize);
+resize();
+
+function diamond(cx,cy,rx,ry,alpha){
+ ctx.save();
+ ctx.beginPath();
+ ctx.moveTo(cx,cy-ry);
+ ctx.lineTo(cx+rx,cy);
+ ctx.lineTo(cx,cy+ry);
+ ctx.lineTo(cx-rx,cy);
+ ctx.closePath();
+ ctx.strokeStyle=`rgba(90,210,255,${alpha})`;
+ ctx.lineWidth=3;
+ ctx.shadowColor="#008cff";
+ ctx.shadowBlur=18;
+ ctx.stroke();
+ ctx.restore();
+}
+
+function draw(){
+ if(!playing)return;
+
+ t+=0.012;
+
+ let cx=W/2,cy=H*.46;
+
+ let bg=ctx.createRadialGradient(
+ cx,cy,10,cx,cy,W*.8
+ );
+ bg.addColorStop(0,"#06477b");
+ bg.addColorStop(.5,"#001b38");
+ bg.addColorStop(1,"#00030a");
+
  ctx.fillStyle=bg;
  ctx.fillRect(0,0,W,H);
- // Center light
- let glow=ctx.createRadialGradient(
- W/2,H/2,20,W/2,H/2,850
- );
- glow.addColorStop(0,"rgba(0,180,255,.22)");
- glow.addColorStop(1,"rgba(0,0,0,0)");
- ctx.fillStyle=glow;
- ctx.fillRect(0,0,W,H);
- // Grid
- ctx.strokeStyle="rgba(0,190,255,.12)";
- ctx.lineWidth=2;
- for(let x=0;x<W;x+=80){
- ctx.beginPath();
- ctx.moveTo(x,0);
- ctx.lineTo(x,H);
- ctx.stroke();
- }
- for(let y=0;y<H;y+=80){
- ctx.beginPath();
- ctx.moveTo(0,y);
- ctx.lineTo(W,y);
- ctx.stroke();
- }
- // Futuristic rings
- for(let i=0;i<6;i++){
- ctx.save();
- ctx.translate(W/2,H/2);
- ctx.rotate(time*(i%2?0.12:-0.12));
- ctx.beginPath();
- ctx.ellipse(
- 0,0,
- 200+i*100,
- 100+i*65,
-  0,0,Math.PI*2
- );
- ctx.strokeStyle=`rgba(0,220,255,${.65-i*.07})`;
- ctx.lineWidth=3;
- ctx.shadowBlur=25;
- ctx.shadowColor="#00dfff";
- ctx.stroke();
- ctx.restore();
- }
- ctx.shadowBlur=0;
- // Particles
- particles.forEach(p=>{
- const x=(p.x+time*45*p.speed)%W;
- const y=(p.y+Math.sin(time+p.x)*25+H)%H;
- ctx.beginPath();
- ctx.arc(x,y,p.r,0,Math.PI*2);
- ctx.fillStyle="#00dfff";
- ctx.shadowBlur=18;
- ctx.shadowColor="#00dfff";
- ctx.fill();
- });
- ctx.shadowBlur=0;
- // Moving light beams
+
+ // Tunnel neon
  for(let i=0;i<7;i++){
- let x=(i*340+time*100)%2200-150;
- let beam=ctx.createLinearGradient(x,0,x+150,H);
- beam.addColorStop(0,"rgba(0,150,255,0)");
- beam.addColorStop(.5,"rgba(0,220,255,.18)");
- beam.addColorStop(1,"rgba(0,150,255,0)");
- ctx.fillStyle=beam;
- ctx.fillRect(x,0,150,H);
- }
- // Central graphic
- ctx.save();
- ctx.translate(W/2,H/2);
- ctx.rotate(time*.15);
- ctx.strokeStyle="#00dfff";
- ctx.lineWidth=5;
- ctx.shadowBlur=30;
- ctx.shadowColor="#00dfff";
- ctx.strokeRect(-115,-115,230,230);
- ctx.restore();
- // Decorative border
- ctx.strokeStyle="rgba(0,220,255,.6)";
- ctx.lineWidth=4;
- ctx.strokeRect(25,25,W-50,H-50);
- // Center title
- ctx.textAlign="center";
- ctx.textBaseline="middle";
- ctx.shadowBlur=35;
- ctx.shadowColor="#00dfff";
- ctx.fillStyle="#ffffff";
- ctx.font="bold 100px Arial";
- ctx.fillText("FUTURISTIC",W/2,H/2-40);
- ctx.fillStyle="#00dfff";
- ctx.font="bold 48px Arial";
- ctx.fillText("MOTION BACKGROUND",W/2,H/2+65);
- ctx.shadowBlur=0;
-}
-function loop(now){
- if(!playing && !recording)return;
- if(now-lastFrame>=1000/FPS){
- render(recording?now-startTime:now);
- lastFrame=now;
- }
- animationId=requestAnimationFrame(loop);
-}
-function play(){
- if(recording)return;
- playing=true;
- lastFrame=0;
- loop(performance.now());
- statusBox.textContent="Preview playing...";
-}
-function pause(){
- playing=false;
- cancelAnimationFrame(animationId);
- render(0);
- statusBox.textContent="Preview stopped.";
-}
-async function exportVideo(){
- if(recording)return;
- if(!canvas.captureStream || !window.MediaRecorder){
- alert("Browser tidak mendukung perekaman video.");
- return;
- }
- const formats=[
- "video/mp4;codecs=avc1",
- "video/mp4",
- "video/webm;codecs=vp9",
- "video/webm"
- ];
- const mime=formats.find(f=>
- MediaRecorder.isTypeSupported(f)
+ let size=1+i*.42;
+ let pulse=1+Math.sin(t*2+i*.3)*.025;
+
+ diamond(
+ cx,cy,
+ W*.13*size*pulse,
+ H*.16*size*pulse,
+ .9-i*.09
  );
- if(!mime){
- alert("Format video tidak didukung browser ini.");
- return;
  }
- playing=false;
- recording=true;
- chunks=[];
- lastFrame=0;
- const stream=canvas.captureStream(FPS);
- try{
- recorder=new MediaRecorder(stream,{
- mimeType:mime,
- videoBitsPerSecond:12000000
- });
- }catch(e){
- recording=false;
- stream.getTracks().forEach(t=>t.stop());
- alert("Tidak bisa memulai perekaman.");
- return;
+
+ // Cahaya horizontal
+ let beam=ctx.createLinearGradient(0,cy-35,0,cy+35);
+ beam.addColorStop(0,"transparent");
+ beam.addColorStop(.5,"rgba(0,160,255,.9)");
+ beam.addColorStop(1,"transparent");
+
+ ctx.fillStyle=beam;
+ ctx.fillRect(0,cy-35,W,70);
+
+ ctx.save();
+ ctx.beginPath();
+ ctx.moveTo(0,cy);
+ ctx.lineTo(W,cy);
+ ctx.strokeStyle="#d9faff";
+ ctx.lineWidth=2;
+ ctx.shadowColor="#00aaff";
+ ctx.shadowBlur=25;
+ ctx.stroke();
+ ctx.restore();
+
+ // Refleksi bawah
+ ctx.save();
+ ctx.globalAlpha=.18;
+ for(let i=0;i<7;i++){
+ diamond(cx,cy+(H*.10),W*.13*(1+i*.42),
+ H*.16*(1+i*.42),.8);
  }
- recorder.ondataavailable=e=>{
- if(e.data && e.data.size>0)chunks.push(e.data);
- };
- recorder.onerror=()=>{
- recording=false;
- stream.getTracks().forEach(t=>t.stop());
- exportBtn.disabled=false;
- statusBox.textContent="Recording error.";
- };
- recorder.onstop=async()=>{
- recording=false;
- stream.getTracks().forEach(t=>t.stop());
- const isMP4=mime.includes("mp4");
- const blob=new Blob(chunks,{type:mime});
- if(isMP4){
- download(blob,"futuristic-motion.mp4");
- }else{
- statusBox.textContent="Converting video to MP4...";
- try{
- await convertToMP4(blob);
- }catch(e){
- alert("Konversi MP4 gagal. Browser atau memori iPhone mungkin tidak mendukung proses ini.");
+ ctx.restore();
+
+ // Partikel cahaya
+ for(let i=0;i<100;i++){
+ let x=(i*137+t*30)%W;
+ let y=(i*83)%H;
+ ctx.fillStyle="rgba(100,210,255,.7)";
+ ctx.fillRect(x,y,2,2);
  }
- }
- exportBtn.disabled=false;
- };
- exportBtn.disabled=true;
- statusBox.textContent="Recording 0 / 15 seconds...";
- startTime=performance.now();
- recorder.start(1000);
- loop(startTime);
- const timer=setInterval(()=>{
- if(!recording){
- clearInterval(timer);
- return;
- }
- const elapsed=(performance.now()-startTime)/1000;
- statusBox.textContent=
- "Recording "+Math.min(15,elapsed).toFixed(1)+" / 15 seconds";
- if(elapsed>=DURATION){
- clearInterval(timer);
- if(recorder.state!=="inactive")recorder.stop();
- }
- },100);
+
+ // Fade bawah
+ let fade=ctx.createLinearGradient(0,cy,0,H);
+ fade.addColorStop(0,"transparent");
+ fade.addColorStop(1,"#000");
+ ctx.fillStyle=fade;
+ ctx.fillRect(0,cy,W,H);
+
+ requestAnimationFrame(draw);
 }
-function download(blob,name){
- const url=URL.createObjectURL(blob);
- const a=document.createElement("a");
- a.href=url;
- a.download=name;
- document.body.appendChild(a);
- a.click();
- a.remove();
- setTimeout(()=>URL.revokeObjectURL(url),60000);
- statusBox.textContent="Video MP4 selesai dibuat!";
+
+function toggle(){
+ playing=!playing;
+ if(playing)requestAnimationFrame(draw);
 }
-async function convertToMP4(blob){
- // Load FFmpeg only when browser records WebM.
- const script=document.createElement("script");
- script.src="https://unpkg.com/@ffmpeg/ffmpeg@0.12.10/dist/umd/ffmpeg.js";
- await new Promise((resolve,reject)=>{
- script.onload=resolve;
- script.onerror=reject;
- document.head.appendChild(script);
- });
- const {FFmpeg}=window.FFmpeg;
- const ffmpeg=new FFmpeg();
- await ffmpeg.load({
- coreURL:"https://unpkg.com/@ffmpeg/core@0.12.6/dist/umd/ffmpeg-core.js",
- wasmURL:"https://unpkg.com/@ffmpeg/core@0.12.6/dist/umd/ffmpeg-core.wasm"
- });
- await ffmpeg.writeFile("input.webm",new Uint8Array(await blob.arrayBuffer()));
- await ffmpeg.exec([
- "-i","input.webm",
- "-c:v","libx264",
- "-pix_fmt","yuv420p",
- "-movflags","+faststart",
- "output.mp4"
- ]);
- const result=await ffmpeg.readFile("output.mp4");
- download(new Blob([result.buffer],{type:"video/mp4"}),"futuristic-motion.mp4");
+
+function restart(){
+ t=0;
+ if(!playing){
+ playing=true;
+ requestAnimationFrame(draw);
+ }
 }
-render(0);
+
+draw();
 </script>
 </body>
 </html>
