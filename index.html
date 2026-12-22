@@ -2,268 +2,331 @@
 <html lang="id">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<title>Geometric Motion Studio</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Futuristic Motion Studio</title>
 <style>
-  *{box-sizing:border-box}
-  body{margin:0;background:#0b1020;color:#f4f6ff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:18px}
-  .wrap{max-width:900px;margin:auto}
-  h1{font-size:24px;margin:8px 0}
-  p{color:#bac5dd;line-height:1.5}
-  canvas{display:block;width:100%;height:auto;aspect-ratio:16/9;background:#101a32;border-radius:14px;border:1px solid #34415f}
-  .controls{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
-  label{font-size:13px;color:#c7d1e8;display:block;margin-bottom:6px}
-  select,button{width:100%;padding:13px;border-radius:10px;border:1px solid #485778;background:#1b2743;color:white;font-size:15px}
-  button{font-weight:700;background:#6255e8;border:0}
-  button.secondary{background:#263552}
-  button:disabled{opacity:.45}
-  .wide{grid-column:1/-1}
-  #status{margin-top:14px;padding:12px;border-radius:10px;background:#17233d;color:#dce5ff;font-size:14px;line-height:1.5;min-height:48px}
-  .small{font-size:12px;color:#9eacc9}
+*{box-sizing:border-box}
+body{
+ margin:0;
+ padding:20px;
+ background:#050914;
+ color:white;
+ font-family:Arial,sans-serif;
+ text-align:center
+}
+.container{max-width:900px;margin:auto}
+h1{color:#00dfff;font-size:25px}
+p{color:#9bbbd5}
+canvas{
+ width:100%;
+ height:auto;
+ border:1px solid #00dfff;
+ border-radius:12px;
+ background:#020817
+}
+.controls{
+ display:grid;
+ grid-template-columns:1fr 1fr;
+ gap:10px;
+ margin-top:15px
+}
+button{
+ padding:15px 8px;
+ border:0;
+ border-radius:9px;
+ background:#087cff;
+ color:white;
+ font-size:15px;
+ font-weight:bold
+}
+button:disabled{opacity:.5}
+#export{grid-column:1/-1;background:#00a9cf}
+#status{
+ margin-top:18px;
+ padding:12px;
+ background:#101c31;
+ border-radius:8px;
+ font-size:14px
+}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <h1>Premium Geometric Motion</h1>
-  <p>Canvas animation recorder · 16:9 · no screen recording</p>
-  <canvas id="scene" width="1920" height="1080"></canvas>
-
-  <div class="controls">
-    <div>
-      <label for="resolution">Resolusi render</label>
-      <select id="resolution">
-        <option value="1920x1080" selected>Full HD · 1920 × 1080</option>
-        <option value="3840x2160">4K UHD · 3840 × 2160 (uji setelah Full HD)</option>
-      </select>
-    </div>
-    <div>
-      <label for="duration">Durasi</label>
-      <select id="duration">
-        <option value="10" selected>10 detik</option>
-        <option value="15">15 detik</option>
-        <option value="20">20 detik</option>
-      </select>
-    </div>
-    <button class="secondary" id="preview">Putar preview</button>
-    <button id="record">Render MP4</button>
-    <button class="secondary wide" id="save" disabled>Simpan / Bagikan video</button>
-  </div>
-
-  <div id="status">Siap. Mulai dengan Full HD 1920 × 1080 dan durasi 10 detik.</div>
-  <p class="small">Catatan: render berjalan real-time. Biarkan Safari terbuka dan layar tetap aktif sampai proses selesai. Hasil perlu diperiksa resolusi, codec, dan kualitasnya sebelum dikirim ke Adobe Stock.</p>
+<div class="container">
+<h1>FUTURISTIC MOTION STUDIO</h1>
+<p>Professional Animated Background</p>
+<canvas id="screen" width="1920" height="1080"></canvas>
+<div class="controls">
+<button onclick="play()">▶ PREVIEW</button>
+<button onclick="pause()">■ STOP</button>
+<button id="export" onclick="exportVideo()">
+⬇ EXPORT VIDEO MP4
+</button>
 </div>
-
+<div id="status">Ready | Full HD | 15 Seconds</div>
+</div>
 <script>
-(() => {
-  const canvas = document.getElementById('scene');
-  const ctx = canvas.getContext('2d', {alpha:false});
-  const status = document.getElementById('status');
-  const resolution = document.getElementById('resolution');
-  const durationSelect = document.getElementById('duration');
-  const previewBtn = document.getElementById('preview');
-  const recordBtn = document.getElementById('record');
-  const saveBtn = document.getElementById('save');
-
-  let raf = 0, previewStart = 0, recording = false, recorder = null;
-  let chunks = [], finalBlob = null, currentDuration = 10;
-
-  function setSize() {
-    const [w,h] = resolution.value.split('x').map(Number);
-    canvas.width = w;
-    canvas.height = h;
-    draw(0);
-    status.textContent = `Canvas disiapkan: ${w} × ${h}.`;
-  }
-
-  function sphere(x,y,r,t,phase=0) {
-    const bob = Math.sin(t*Math.PI*2 + phase)*18;
-    const g = ctx.createRadialGradient(x-r*.34,y-r*.42,r*.04,x,y,r*1.15);
-    g.addColorStop(0,'#ffffff');
-    g.addColorStop(.12,'#d9efff');
-    g.addColorStop(.34,'#83b4df');
-    g.addColorStop(.68,'#35577f');
-    g.addColorStop(1,'#101b31');
-    ctx.save();
-    ctx.shadowColor='#91bfff66';
-    ctx.shadowBlur=r*.35;
-    ctx.fillStyle=g;
-    ctx.beginPath();
-    ctx.arc(x,y+bob,r,0,Math.PI*2);
-    ctx.fill();
-    ctx.restore();
-    ctx.save();
-    ctx.globalAlpha=.28;
-    ctx.strokeStyle='#ffffff';
-    ctx.lineWidth=Math.max(2,r*.018);
-    ctx.beginPath();
-    ctx.arc(x-r*.18,y+bob-r*.18,r*.72,Math.PI*1.12,Math.PI*1.55);
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  function draw(seconds) {
-    const w=canvas.width, h=canvas.height;
-    const t=seconds/10;
-    const bg=ctx.createRadialGradient(w*.52,h*.43,10,w*.5,h*.5,w*.72);
-    bg.addColorStop(0,'#293d61');
-    bg.addColorStop(.48,'#152440');
-    bg.addColorStop(1,'#080e1d');
-    ctx.fillStyle=bg; ctx.fillRect(0,0,w,h);
-
-    const glow=ctx.createRadialGradient(w*.52,h*.48,0,w*.52,h*.48,w*.42);
-    glow.addColorStop(0,'#8eafff20');
-    glow.addColorStop(1,'#8eafff00');
-    ctx.fillStyle=glow; ctx.fillRect(0,0,w,h);
-
-    const rot=Math.sin(t*Math.PI*2)*.08;
-    ctx.save();
-    ctx.translate(w*.5,h*.53);
-    ctx.rotate(-.13+rot);
-    ctx.lineWidth=h*.018;
-    ctx.strokeStyle='#b9d9f0bb';
-    ctx.shadowColor='#a5cfff66'; ctx.shadowBlur=h*.025;
-    ctx.beginPath();
-    ctx.ellipse(0,0,w*.34,h*.105,0,Math.PI*1.03,Math.PI*1.98);
-    ctx.stroke();
-    ctx.strokeStyle='#8298e0aa';
-    ctx.beginPath();
-    ctx.ellipse(0,h*.075,w*.35,h*.12,0,Math.PI*.05,Math.PI*.95);
-    ctx.stroke();
-    ctx.restore();
-
-    ctx.save();
-    ctx.translate(w*.5,h*.5);
-    ctx.rotate(Math.sin(t*Math.PI*2)*.035);
-    ctx.strokeStyle='#d5e9ff88';
-    ctx.lineWidth=h*.009;
-    ctx.shadowColor='#8bbcff77'; ctx.shadowBlur=h*.03;
-    ctx.beginPath();
-    ctx.moveTo(-w*.29,h*.14);
-    ctx.bezierCurveTo(-w*.1,-h*.18,w*.12,-h*.2,w*.29,-h*.13);
-    ctx.stroke();
-    ctx.restore();
-
-    sphere(w*.29,h*.43,h*.105,seconds/10,0);
-    sphere(w*.72,h*.31,h*.055,seconds/10,2.2);
-    sphere(w*.65,h*.72,h*.034,seconds/10,4.1);
-
-    // Tiny soft highlights add depth without external image assets.
-    for(let i=0;i<18;i++){
-      const a=i*2.399+t*Math.PI*2;
-      const x=w*.5+Math.cos(a)*w*(.18+(i%4)*.035);
-      const y=h*.5+Math.sin(a)*h*(.13+(i%3)*.035);
-      ctx.fillStyle='#d7e8ff22';
-      ctx.beginPath(); ctx.arc(x,y,Math.max(2,w*.0012),0,Math.PI*2); ctx.fill();
-    }
-  }
-
-  function previewLoop(now) {
-    if(recording) return;
-    if(!previewStart) previewStart=now;
-    const elapsed=((now-previewStart)/1000)%10;
-    draw(elapsed);
-    raf=requestAnimationFrame(previewLoop);
-  }
-
-  previewBtn.addEventListener('click', () => {
-    cancelAnimationFrame(raf);
-    previewStart=0;
-    previewLoop(performance.now());
-    status.textContent='Preview berjalan. Tekan Render MP4 untuk membuat file video.';
-  });
-
-  resolution.addEventListener('change', () => {
-    if(recording) return;
-    cancelAnimationFrame(raf);
-    previewStart=0;
-    setSize();
-  });
-
-  recordBtn.addEventListener('click', async () => {
-    if(recording) return;
-    if(!window.MediaRecorder || !canvas.captureStream) {
-      status.textContent='Browser ini tidak mendukung perekaman canvas. Coba Safari versi terbaru.';
-      return;
-    }
-    cancelAnimationFrame(raf);
-    const [w,h]=resolution.value.split('x').map(Number);
-    currentDuration=Number(durationSelect.value);
-    canvas.width=w; canvas.height=h;
-    draw(0);
-
-    let mime='video/mp4';
-    if(MediaRecorder.isTypeSupported && !MediaRecorder.isTypeSupported(mime)) {
-      status.textContent='Safari tidak melaporkan dukungan MP4 pada perangkat ini. Ekspor dihentikan agar tidak menghasilkan file dengan ekstensi yang salah.';
-      return;
-    }
-
-    let stream;
-    try {
-      stream=canvas.captureStream(30);
-      const bitrate=(w>=3840)?24000000:12000000;
-      recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:bitrate});
-    } catch(e) {
-      status.textContent='Tidak bisa memulai recorder: '+e.message+'. Coba Full HD dan muat ulang halaman.';
-      return;
-    }
-
-    chunks=[]; finalBlob=null; saveBtn.disabled=true;
-    recording=true; recordBtn.disabled=true; previewBtn.disabled=true;
-    status.textContent=`Sedang render ${w} × ${h}, 30 FPS, ${currentDuration} detik. Jangan pindah tab atau kunci layar.`;
-
-    recorder.ondataavailable=(event)=>{ if(event.data && event.data.size) chunks.push(event.data); };
-    recorder.onerror=(event)=>{
-      recording=false; recordBtn.disabled=false; previewBtn.disabled=false;
-      status.textContent='Perekaman mengalami error. Coba ulang dengan Full HD.';
-      stream.getTracks().forEach(track=>track.stop());
-    };
-    recorder.onstop=()=>{
-      stream.getTracks().forEach(track=>track.stop());
-      const actualType=recorder.mimeType || 'video/mp4';
-      finalBlob=new Blob(chunks,{type:actualType});
-      recording=false; recordBtn.disabled=false; previewBtn.disabled=false;
-      if(!finalBlob.size) {
-        status.textContent='File kosong. Coba ulang dan pastikan Safari tetap terbuka.';
-        return;
-      }
-      saveBtn.disabled=false;
-      status.textContent=`Render selesai. MIME: ${actualType}. Ukuran file: ${(finalBlob.size/1024/1024).toFixed(1)} MB. Tekan Simpan / Bagikan video.`;
-    };
-
-    const start=performance.now();
-    function frame(now) {
-      if(!recording) return;
-      const elapsed=(now-start)/1000;
-      draw(Math.min(elapsed,currentDuration));
-      if(elapsed<currentDuration) requestAnimationFrame(frame);
-      else if(recorder && recorder.state==='recording') recorder.stop();
-    }
-    recorder.start(1000);
-    requestAnimationFrame(frame);
-  });
-
-  saveBtn.addEventListener('click', async () => {
-    if(!finalBlob) return;
-    const file=new File([finalBlob], 'premium-geometric-motion.mp4', {type:finalBlob.type || 'video/mp4'});
-    try {
-      if(navigator.share && navigator.canShare && navigator.canShare({files:[file]})) {
-        await navigator.share({files:[file],title:'Premium Geometric Motion'});
-        status.textContent='Menu Bagikan terbuka. Pilih Simpan ke File untuk menyimpan video.';
-      } else {
-        const url=URL.createObjectURL(finalBlob);
-        const a=document.createElement('a');
-        a.href=url; a.download='premium-geometric-motion.mp4';
-        document.body.appendChild(a); a.click(); a.remove();
-        setTimeout(()=>URL.revokeObjectURL(url),60000);
-        status.textContent='Unduhan dimulai. Periksa folder Downloads atau File di iPhone.';
-      }
-    } catch(e) {
-      status.textContent='Penyimpanan dibatalkan atau gagal: '+e.message+'. Coba tekan tombol Simpan / Bagikan sekali lagi.';
-    }
-  });
-
-  setSize();
-})();
+const canvas=document.getElementById("screen");
+const ctx=canvas.getContext("2d");
+const statusBox=document.getElementById("status");
+const exportBtn=document.getElementById("export");
+const W=1920,H=1080;
+const DURATION=15;
+const FPS=30;
+let playing=false;
+let recording=false;
+let animationId;
+let recorder;
+let chunks=[];
+let startTime=0;
+let lastFrame=0;
+const particles=Array.from({length:160},()=>({
+ x:Math.random()*W,
+ y:Math.random()*H,
+ r:Math.random()*3+1,
+ speed:Math.random()*1.8+0.5
+}));
+function render(t){
+ const time=t/1000;
+ ctx.fillStyle="#020817";
+ ctx.fillRect(0,0,W,H);
+ // Background gradient
+ let bg=ctx.createLinearGradient(0,0,W,H);
+ bg.addColorStop(0,"#020817");
+ bg.addColorStop(.5,"#092b55");
+ bg.addColorStop(1,"#020817");
+ ctx.fillStyle=bg;
+ ctx.fillRect(0,0,W,H);
+ // Center light
+ let glow=ctx.createRadialGradient(
+ W/2,H/2,20,W/2,H/2,850
+ );
+ glow.addColorStop(0,"rgba(0,180,255,.22)");
+ glow.addColorStop(1,"rgba(0,0,0,0)");
+ ctx.fillStyle=glow;
+ ctx.fillRect(0,0,W,H);
+ // Grid
+ ctx.strokeStyle="rgba(0,190,255,.12)";
+ ctx.lineWidth=2;
+ for(let x=0;x<W;x+=80){
+ ctx.beginPath();
+ ctx.moveTo(x,0);
+ ctx.lineTo(x,H);
+ ctx.stroke();
+ }
+ for(let y=0;y<H;y+=80){
+ ctx.beginPath();
+ ctx.moveTo(0,y);
+ ctx.lineTo(W,y);
+ ctx.stroke();
+ }
+ // Futuristic rings
+ for(let i=0;i<6;i++){
+ ctx.save();
+ ctx.translate(W/2,H/2);
+ ctx.rotate(time*(i%2?0.12:-0.12));
+ ctx.beginPath();
+ ctx.ellipse(
+ 0,0,
+ 200+i*100,
+ 100+i*65,
+  0,0,Math.PI*2
+ );
+ ctx.strokeStyle=`rgba(0,220,255,${.65-i*.07})`;
+ ctx.lineWidth=3;
+ ctx.shadowBlur=25;
+ ctx.shadowColor="#00dfff";
+ ctx.stroke();
+ ctx.restore();
+ }
+ ctx.shadowBlur=0;
+ // Particles
+ particles.forEach(p=>{
+ const x=(p.x+time*45*p.speed)%W;
+ const y=(p.y+Math.sin(time+p.x)*25+H)%H;
+ ctx.beginPath();
+ ctx.arc(x,y,p.r,0,Math.PI*2);
+ ctx.fillStyle="#00dfff";
+ ctx.shadowBlur=18;
+ ctx.shadowColor="#00dfff";
+ ctx.fill();
+ });
+ ctx.shadowBlur=0;
+ // Moving light beams
+ for(let i=0;i<7;i++){
+ let x=(i*340+time*100)%2200-150;
+ let beam=ctx.createLinearGradient(x,0,x+150,H);
+ beam.addColorStop(0,"rgba(0,150,255,0)");
+ beam.addColorStop(.5,"rgba(0,220,255,.18)");
+ beam.addColorStop(1,"rgba(0,150,255,0)");
+ ctx.fillStyle=beam;
+ ctx.fillRect(x,0,150,H);
+ }
+ // Central graphic
+ ctx.save();
+ ctx.translate(W/2,H/2);
+ ctx.rotate(time*.15);
+ ctx.strokeStyle="#00dfff";
+ ctx.lineWidth=5;
+ ctx.shadowBlur=30;
+ ctx.shadowColor="#00dfff";
+ ctx.strokeRect(-115,-115,230,230);
+ ctx.restore();
+ // Decorative border
+ ctx.strokeStyle="rgba(0,220,255,.6)";
+ ctx.lineWidth=4;
+ ctx.strokeRect(25,25,W-50,H-50);
+ // Center title
+ ctx.textAlign="center";
+ ctx.textBaseline="middle";
+ ctx.shadowBlur=35;
+ ctx.shadowColor="#00dfff";
+ ctx.fillStyle="#ffffff";
+ ctx.font="bold 100px Arial";
+ ctx.fillText("FUTURISTIC",W/2,H/2-40);
+ ctx.fillStyle="#00dfff";
+ ctx.font="bold 48px Arial";
+ ctx.fillText("MOTION BACKGROUND",W/2,H/2+65);
+ ctx.shadowBlur=0;
+}
+function loop(now){
+ if(!playing && !recording)return;
+ if(now-lastFrame>=1000/FPS){
+ render(recording?now-startTime:now);
+ lastFrame=now;
+ }
+ animationId=requestAnimationFrame(loop);
+}
+function play(){
+ if(recording)return;
+ playing=true;
+ lastFrame=0;
+ loop(performance.now());
+ statusBox.textContent="Preview playing...";
+}
+function pause(){
+ playing=false;
+ cancelAnimationFrame(animationId);
+ render(0);
+ statusBox.textContent="Preview stopped.";
+}
+async function exportVideo(){
+ if(recording)return;
+ if(!canvas.captureStream || !window.MediaRecorder){
+ alert("Browser tidak mendukung perekaman video.");
+ return;
+ }
+ const formats=[
+ "video/mp4;codecs=avc1",
+ "video/mp4",
+ "video/webm;codecs=vp9",
+ "video/webm"
+ ];
+ const mime=formats.find(f=>
+ MediaRecorder.isTypeSupported(f)
+ );
+ if(!mime){
+ alert("Format video tidak didukung browser ini.");
+ return;
+ }
+ playing=false;
+ recording=true;
+ chunks=[];
+ lastFrame=0;
+ const stream=canvas.captureStream(FPS);
+ try{
+ recorder=new MediaRecorder(stream,{
+ mimeType:mime,
+ videoBitsPerSecond:12000000
+ });
+ }catch(e){
+ recording=false;
+ stream.getTracks().forEach(t=>t.stop());
+ alert("Tidak bisa memulai perekaman.");
+ return;
+ }
+ recorder.ondataavailable=e=>{
+ if(e.data && e.data.size>0)chunks.push(e.data);
+ };
+ recorder.onerror=()=>{
+ recording=false;
+ stream.getTracks().forEach(t=>t.stop());
+ exportBtn.disabled=false;
+ statusBox.textContent="Recording error.";
+ };
+ recorder.onstop=async()=>{
+ recording=false;
+ stream.getTracks().forEach(t=>t.stop());
+ const isMP4=mime.includes("mp4");
+ const blob=new Blob(chunks,{type:mime});
+ if(isMP4){
+ download(blob,"futuristic-motion.mp4");
+ }else{
+ statusBox.textContent="Converting video to MP4...";
+ try{
+ await convertToMP4(blob);
+ }catch(e){
+ alert("Konversi MP4 gagal. Browser atau memori iPhone mungkin tidak mendukung proses ini.");
+ }
+ }
+ exportBtn.disabled=false;
+ };
+ exportBtn.disabled=true;
+ statusBox.textContent="Recording 0 / 15 seconds...";
+ startTime=performance.now();
+ recorder.start(1000);
+ loop(startTime);
+ const timer=setInterval(()=>{
+ if(!recording){
+ clearInterval(timer);
+ return;
+ }
+ const elapsed=(performance.now()-startTime)/1000;
+ statusBox.textContent=
+ "Recording "+Math.min(15,elapsed).toFixed(1)+" / 15 seconds";
+ if(elapsed>=DURATION){
+ clearInterval(timer);
+ if(recorder.state!=="inactive")recorder.stop();
+ }
+ },100);
+}
+function download(blob,name){
+ const url=URL.createObjectURL(blob);
+ const a=document.createElement("a");
+ a.href=url;
+ a.download=name;
+ document.body.appendChild(a);
+ a.click();
+ a.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),60000);
+ statusBox.textContent="Video MP4 selesai dibuat!";
+}
+async function convertToMP4(blob){
+ // Load FFmpeg only when browser records WebM.
+ const script=document.createElement("script");
+ script.src="https://unpkg.com/@ffmpeg/ffmpeg@0.12.10/dist/umd/ffmpeg.js";
+ await new Promise((resolve,reject)=>{
+ script.onload=resolve;
+ script.onerror=reject;
+ document.head.appendChild(script);
+ });
+ const {FFmpeg}=window.FFmpeg;
+ const ffmpeg=new FFmpeg();
+ await ffmpeg.load({
+ coreURL:"https://unpkg.com/@ffmpeg/core@0.12.6/dist/umd/ffmpeg-core.js",
+ wasmURL:"https://unpkg.com/@ffmpeg/core@0.12.6/dist/umd/ffmpeg-core.wasm"
+ });
+ await ffmpeg.writeFile("input.webm",new Uint8Array(await blob.arrayBuffer()));
+ await ffmpeg.exec([
+ "-i","input.webm",
+ "-c:v","libx264",
+ "-pix_fmt","yuv420p",
+ "-movflags","+faststart",
+ "output.mp4"
+ ]);
+ const result=await ffmpeg.readFile("output.mp4");
+ download(new Blob([result.buffer],{type:"video/mp4"}),"futuristic-motion.mp4");
+}
+render(0);
 </script>
 </body>
 </html>
